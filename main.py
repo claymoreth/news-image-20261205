@@ -1,65 +1,130 @@
 #!/usr/bin/env python3
-"""Copy the pre-rendered front page of THE WORLD to the output directory.
+"""Deliver the finished one-page newspaper to the grader output folder.
 
-The front page is "THE WORLD — Saturday 5 December 2026": one newspaper
-image (entry.png) holding 40 stories from 7 regions — East & Southeast
-Asia, South & Central Asia, the Middle East, Europe, North America,
-Latin America & the Caribbean, and Africa & Oceania — laid out in a
-new one-page design drawn for this entry (wide hero scene on top,
-headline band below it, a 3x4 card grid beside a map sidebar, and a
-brief band). The hero story is the burial of Warren Buffett, the
-legendary American investor, in a private ceremony at 96.
+This bot packages the image ``entry.png`` that lives next to this script:
+a single-page newspaper titled "THE WORLD — Saturday 5 December 2026",
+summing up the day's world news in 40 stories across 7 regions. The hero
+story is the funeral of Warren Buffett, who died aged 96.
 
-This entrypoint is deliberately tiny and uses only the standard library.
-The grader runs it twice and requires identical bytes on both runs, so it
-does nothing but copy the finished image: it checks the source is a real
-PNG, creates the output directory when needed, copies the file, and then
-verifies the copy matches the source in both size and signature. A
-truncated or corrupted copy is refused instead of being passed on.
+The job here is deliberately small and deterministic: copy the image byte
+for byte into the output directory so the grader receives exactly the file
+that was reviewed. Nothing is re-rendered, resized, or re-encoded — a
+byte-perfect copy is the whole point, and the script refuses to report
+success unless the copy it produced matches the source exactly.
+
+Run from any working directory, e.g.::
+
+    python3 -P -s /bot/main.py
+
+The output directory defaults to ``/output`` and can be overridden with
+the ``MAKEFUN_OUTPUT_DIR`` environment variable.
 """
+
+import hashlib
 import os
 import shutil
+import sys
 
+# The first eight bytes of every PNG file, per the PNG specification.
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
+# Fallback output directory when MAKEFUN_OUTPUT_DIR is not set.
+DEFAULT_OUTPUT_DIR = "/output"
 
-def _read_magic(path):
-    """Return the first eight bytes of *path* (the PNG signature area)."""
+# File names, kept as constants so the copy logic reads plainly.
+SOURCE_NAME = "entry.png"
+DEST_NAME = "entry.png"
+
+
+def fail(message):
+    """Print an error to stderr and exit non-zero."""
+    print(f"error: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def script_folder():
+    """Return the directory that holds this script (and entry.png)."""
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def output_folder():
+    """Return the destination directory, honouring MAKEFUN_OUTPUT_DIR."""
+    chosen = os.environ.get("MAKEFUN_OUTPUT_DIR", "").strip()
+    return chosen or DEFAULT_OUTPUT_DIR
+
+
+def sha256_hex(path):
+    """Return the SHA-256 hex digest of a file's contents."""
+    digest = hashlib.sha256()
     with open(path, "rb") as handle:
-        return handle.read(len(PNG_MAGIC))
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def _copy_front_page(source, destination):
-    """Copy *source* to *destination*, verifying both ends of the copy."""
-    if _read_magic(source) != PNG_MAGIC:
-        raise SystemExit(f"source image is not a PNG file: {source}")
-    shutil.copyfile(source, destination)
-    if os.path.getsize(destination) != os.path.getsize(source):
-        raise SystemExit("copied image size does not match the source")
-    if _read_magic(destination) != PNG_MAGIC:
-        raise SystemExit("copied image failed the PNG signature check")
-    # Full byte comparison: the grader requires two runs to write
-    # identical bytes, so a copy that differs anywhere is refused here
-    # instead of being passed on as a subtly wrong entry.
-    with open(source, "rb") as handle:
-        source_bytes = handle.read()
-    with open(destination, "rb") as handle:
-        destination_bytes = handle.read()
-    if source_bytes != destination_bytes:
-        raise SystemExit("copied image bytes do not match the source")
+def check_png(path, label):
+    """Verify a file starts with the PNG signature; abort if it does not.
+
+    ``label`` names the file in the error message (e.g. "source"/"copy").
+    """
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(len(PNG_MAGIC))
+    except OSError as exc:
+        fail(f"cannot read {label} {path}: {exc}")
+    if head != PNG_MAGIC:
+        fail(f"{label} {path} is not a PNG file (bad signature)")
+
+
+def copy_image(source, destination):
+    """Copy the image and verify the copy matches the source exactly.
+
+    Checks, in order: destination directory creatable, source is a real
+    PNG, copy succeeds, destination size equals source size, destination
+    signature is still PNG, and every byte is identical (via SHA-256).
+    """
+    try:
+        os.makedirs(os.path.dirname(destination), exist_ok=True)
+    except OSError as exc:
+        fail(f"cannot create output directory for {destination}: {exc}")
+
+    if not os.path.isfile(source):
+        fail(f"source image not found: {source}")
+    check_png(source, "source")
+
+    try:
+        shutil.copyfile(source, destination)
+    except OSError as exc:
+        fail(f"copy failed ({source} -> {destination}): {exc}")
+
+    source_size = os.path.getsize(source)
+    dest_size = os.path.getsize(destination)
+    if dest_size != source_size:
+        fail(
+            f"size mismatch after copy: source {source_size} bytes, "
+            f"copy {dest_size} bytes"
+        )
+
+    check_png(destination, "copy")
+
+    source_hash = sha256_hex(source)
+    dest_hash = sha256_hex(destination)
+    if dest_hash != source_hash:
+        fail(
+            f"byte mismatch after copy: source sha256 {source_hash}, "
+            f"copy sha256 {dest_hash}"
+        )
+    return source_size, source_hash
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__))
-    source = os.path.join(here, "entry.png")
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    if not os.path.isfile(source):
-        raise SystemExit(f"missing source image: {source}")
-    os.makedirs(out_dir, exist_ok=True)
-    if not os.path.isdir(out_dir):
-        raise SystemExit(f"output path is not a directory: {out_dir}")
-    _copy_front_page(source, os.path.join(out_dir, "entry.png"))
+    """Entry point: locate entry.png, copy it, verify, confirm."""
+    source = os.path.join(script_folder(), SOURCE_NAME)
+    destination = os.path.join(output_folder(), DEST_NAME)
+    size, digest = copy_image(source, destination)
+    print(f"entry.png copied to {destination} ({size} bytes, sha256 {digest})")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
