@@ -12,6 +12,14 @@ that was reviewed. Nothing is re-rendered, resized, or re-encoded — a
 byte-perfect copy is the whole point, and the script refuses to report
 success unless the copy it produced matches the source exactly.
 
+Determinism here is a guarantee, not a hope: the script does no rendering,
+reads no clock, and uses no randomness, so two runs from any working
+directory produce byte-identical output, and the same source always yields
+the same copy. Verification is end to end — the copy is accepted only after
+its size, PNG signature, and full SHA-256 digest all match the reviewed
+source file, so any truncation, corruption, or partial write is caught
+before success is reported.
+
 Run from any working directory, e.g.::
 
     python3 -P -s /bot/main.py
@@ -34,6 +42,9 @@ DEFAULT_OUTPUT_DIR = "/output"
 # File names, kept as constants so the copy logic reads plainly.
 SOURCE_NAME = "entry.png"
 DEST_NAME = "entry.png"
+
+# Competition limit: the entry image must fit in one mebibyte.
+MAX_SOURCE_BYTES = 1024 * 1024
 
 
 def fail(message):
@@ -91,6 +102,18 @@ def copy_image(source, destination):
     if not os.path.isfile(source):
         fail(f"source image not found: {source}")
     check_png(source, "source")
+
+    # Guard: reject an empty source or one over the competition size limit
+    # before copying anything, so a corrupt or oversized file can never
+    # reach the grader as a silent success.
+    source_size = os.path.getsize(source)
+    if source_size == 0:
+        fail(f"source image is empty: {source}")
+    if source_size > MAX_SOURCE_BYTES:
+        fail(
+            f"source image exceeds competition limit: {source_size} bytes "
+            f"(max {MAX_SOURCE_BYTES})"
+        )
 
     try:
         shutil.copyfile(source, destination)
