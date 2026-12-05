@@ -4,9 +4,11 @@
 The front page is "THE WORLD — Friday 5 December 2026": one newspaper
 image (entry.png) holding 40 stories from 7 regions — East & Southeast
 Asia, South & Central Asia, the Middle East, Europe, North America,
-Latin America & the Caribbean, and Africa & Oceania — laid out like the
-reference front page Mana chose. The hero story is the burial of Warren
-Buffett, the legendary American investor, in a private ceremony at 96.
+Latin America & the Caribbean, and Africa & Oceania — laid out in a
+new one-page design drawn for this entry (wide hero scene on top,
+headline band below it, a 3x4 card grid beside a map sidebar, and a
+brief band). The hero story is the burial of Warren Buffett, the
+legendary American investor, in a private ceremony at 96.
 
 This entrypoint is deliberately tiny and uses only the standard library.
 The grader runs it twice and requires identical bytes on both runs, so it
