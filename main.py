@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the pre-rendered front page of THE WORLD to the output directory.
 
-The front page is "THE WORLD — Friday 5 December 2026": one newspaper
+The front page is "THE WORLD — Saturday 5 December 2026": one newspaper
 image (entry.png) holding 40 stories from 7 regions — East & Southeast
 Asia, South & Central Asia, the Middle East, Europe, North America,
 Latin America & the Caribbean, and Africa & Oceania — laid out in a
