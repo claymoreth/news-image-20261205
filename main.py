@@ -4,7 +4,9 @@
 This bot packages the image ``entry.png`` that lives next to this script:
 a single-page newspaper titled "THE WORLD — Saturday 5 December 2026",
 summing up the day's world news in 40 stories across 7 regions. The hero
-story is the funeral of Warren Buffett, who died aged 96.
+story is the Fort Hood firing-squad execution — the first US military
+execution in 65 years. This is the v3 resubmit, replacing the v2.6
+entry (Buffett memorial hero) with Mana's fresh 5 Dec summary.
 
 The job here is deliberately small and deterministic: copy the image byte
 for byte into the output directory so the grader receives exactly the file
